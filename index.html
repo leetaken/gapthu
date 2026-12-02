@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Máy Gắp Thú Gọi Tên – Claw Machine Challenge</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --panel: #16213e;
+    --accent: #e94560;
+    --accent2: #0f3460;
+    --gold: #ffd700;
+    --green: #00e676;
+    --pink: #ff6b9d;
+    --cyan: #00d4ff;
+    --text: #ffffff;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 12px;
+    padding: 12px;
+    max-width: 1600px;
+    margin: 0 auto;
+    min-height: 100vh;
+  }
+  header {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 8px 0;
+  }
+  header h1 {
+    font-size: 1.8rem;
+    background: linear-gradient(90deg, #ff6b9d, #ffd700, #00d4ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 30px rgba(255,107,157,0.5);
+    letter-spacing: 1px;
+  }
+  header p { font-size: 0.9rem; opacity: 0.8; margin-top: 4px; }
+
+  /* ===== CLAW MACHINE ===== */
+  .machine-area {
+    background: linear-gradient(180deg, #1e3a5f 0%, #0d1b2a 100%);
+    border-radius: 20px;
+    border: 4px solid #4a90a4;
+    box-shadow: var(--shadow), inset 0 0 40px rgba(0,212,255,0.15);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 520px;
+  }
+  .machine-top {
+    background: linear-gradient(90deg, #e94560, #ff6b9d, #e94560);
+    padding: 10px;
+    text-align: center;
+    font-weight: 800;
+    font-size: 1.3rem;
+    letter-spacing: 3px;
+    text-shadow: 2px 2px 0 #000;
+    border-bottom: 3px solid #ffd700;
+    position: relative;
+  }
+  .led-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .led {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #333;
+    box-shadow: 0 0 6px #000;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  .led.on { background: #00e676; box-shadow: 0 0 12px #00e676; }
+  .led.red { background: #ff1744; box-shadow: 0 0 12px #ff1744; }
+  .led.yellow { background: #ffd700; box-shadow: 0 0 12px #ffd700; }
+
+  .glass {
+    flex: 1;
+    position: relative;
+    background: linear-gradient(180deg, rgba(135,206,250,0.15) 0%, rgba(30,60,90,0.3) 100%);
+    border: 3px solid #7ec8e3;
+    margin: 8px;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .glass::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.08) 45%, transparent 50%);
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  /* Plush toys */
+  .toys-layer {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 55%;
+    z-index: 1;
+  }
+  .toy {
+    position: absolute;
+    width: 52px; height: 52px;
+    font-size: 42px;
+    line-height: 52px;
+    text-align: center;
+    filter: drop-shadow(2px 3px 4px rgba(0,0,0,0.4));
+    transition: transform 0.3s;
+    cursor: default;
+  }
+  .toy.shake { animation: toyShake 0.4s ease; }
+  @keyframes toyShake {
+    0%,100% { transform: rotate(0); }
+    25% { transform: rotate(-12deg) translateY(-4px); }
+    75% { transform: rotate(12deg) translateY(-2px); }
+  }
+
+  /* Claw assembly */
+  .claw-rail {
+    position: absolute;
+    top: 8px; left: 0; right: 0;
+    height: 8px;
+    background: linear-gradient(90deg, #555, #999, #555);
+    z-index: 10;
+  }
+  .claw-assembly {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    transition: left 0.05s linear;
+  }
+  .claw-cable {
+    width: 4px;
+    background: linear-gradient(90deg, #888, #ccc, #888);
+    margin: 0 auto;
+    height: 40px;
+    transition: height 0.3s ease;
+  }
+  .claw-body {
+    width: 36px; height: 28px;
+    background: linear-gradient(180deg, #ffd700, #ffaa00);
+    border: 2px solid #cc8800;
+    border-radius: 6px 6px 2px 2px;
+    margin: 0 auto;
+    position: relative;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .claw-body::after {
+    content: '⚡';
+    position: absolute;
+    top: 2px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+  }
+  .claw-arms {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    margin-top: -2px;
+  }
+  .claw-arm {
+    width: 10px; height: 28px;
+    background: linear-gradient(180deg, #aaa, #666);
+    border: 1px solid #444;
+    border-radius: 0 0 4px 4px;
+    transform-origin: top center;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .claw-arm.left { transform: rotate(-25deg); }
+  .claw-arm.right { transform: rotate(25deg); }
+  .claw-arm.open.left { transform: rotate(-55deg); }
+  .claw-arm.open.right { transform: rotate(55deg); }
+  .claw-arm.closed.left { transform: rotate(-5deg); }
+  .claw-arm.closed.right { transform: rotate(5deg); }
+
+  /* Prize chute */
+  .chute {
+    position: absolute;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 90px; height: 50px;
+    background: linear-gradient(180deg, #222, #111);
+    border: 3px solid #ffd700;
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: #ffd700;
+    font-weight: bold;
+  }
+
+  /* Overlay messages */
+  .overlay-msg {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.5);
+    font-size: 2.2rem;
+    font-weight: 900;
+    text-align: center;
+    text-shadow: 3px 3px 0 #000, 0 0 20px currentColor;
+    opacity: 0;
+    z-index: 50;
+    pointer-events: none;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    white-space: nowrap;
+  }
+  .overlay-msg.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .overlay-msg.miss { color: #ff6b6b; }
+  .overlay-msg.almost { color: #ffd700; }
+  .overlay-msg.win { color: #00e676; font-size: 1.8rem; }
+
+  /* Winner display */
+  .winner-panel {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    animation: fadeIn 0.5s;
+  }
+  .winner-panel.show { display: flex; }
+  .winner-toy {
+    font-size: 90px;
+    animation: bounceIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    filter: drop-shadow(0 0 30px rgba(255,215,0,0.8));
+  }
+  .winner-name {
+    font-size: 2.4rem;
+    font-weight: 900;
+    margin-top: 16px;
+    background: linear-gradient(90deg, #ffd700, #ff6b9d, #00d4ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-align: center;
+    animation: pulse 1.5s infinite;
+  }
+  .winner-sub {
+    font-size: 1.1rem;
+    margin-top: 8px;
+    opacity: 0.9;
+  }
+  @keyframes bounceIn {
+    0% { transform: scale(0) rotate(-20deg); }
+    60% { transform: scale(1.2) rotate(5deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  @keyframes pulse {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Confetti canvas */
+  #confetti {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 55;
+  }
+
+  /* ===== CONTROL PANEL ===== */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel {
+    background: var(--panel);
+    border-radius: 16px;
+    border: 2px solid #0f3460;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .panel h3 {
+    font-size: 0.95rem;
+    color: var(--cyan);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .btn {
+    padding: 12px 8px;
+    border: none;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+  .btn-start {
+    background: linear-gradient(135deg, #00e676, #00c853);
+    color: #000;
+    grid-column: 1 / -1;
+    font-size: 1.1rem;
+    padding: 14px;
+  }
+  .btn-grab {
+    background: linear-gradient(135deg, #e94560, #ff6b9d);
+    color: #fff;
+    grid-column: 1 / -1;
+  }
+  .btn-next {
+    background: linear-gradient(135deg, #00d4ff, #0091ea);
+    color: #000;
+  }
+  .btn-reset {
+    background: linear-gradient(135deg, #ff9800, #f57c00);
+    color: #000;
+  }
+  .btn-sound {
+    background: #37474f;
+    color: #fff;
+  }
+  .btn-speed {
+    background: #5c6bc0;
+    color: #fff;
+  }
+  .btn-fs {
+    background: #455a64;
+    color: #fff;
+  }
+  .btn-mode {
+    background: #7b1fa2;
+    color: #fff;
+    font-size: 0.85rem;
+  }
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.15);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  }
+
+  /* Stats */
+  .stats {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .stat-box {
+    flex: 1;
+    background: rgba(0,0,0,0.3);
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+  }
+  .stat-box .num {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--gold);
+  }
+  .stat-box .label { font-size: 0.75rem; opacity: 0.8; }
+
+  /* Student list */
+  .list-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .input-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .input-row input {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 2px solid #0f3460;
+    background: #0d1b2a;
+    color: #fff;
+    font-size: 0.95rem;
+  }
+  .input-row input:focus {
+    outline: none;
+    border-color: var(--cyan);
+  }
+  .btn-add {
+    background: var(--green);
+    color: #000;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .file-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .btn-file {
+    background: #1565c0;
+    color: #fff;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .btn-sample {
+    background: #00897b;
+    color: #fff;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .student-list {
+    flex: 1;
+    overflow-y: auto;
+    background: rgba(0,0,0,0.25);
+    border-radius: 10px;
+    padding: 6px;
+    max-height: 220px;
+  }
+  .student-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 8px;
+    margin-bottom: 3px;
+    font-size: 0.9rem;
+    background: rgba(255,255,255,0.05);
+    transition: background 0.2s;
+  }
+  .student-item:hover { background: rgba(255,255,255,0.1); }
+  .student-item.called {
+    opacity: 0.45;
+    text-decoration: line-through;
+    color: #aaa;
+  }
+  .student-item .del {
+    background: transparent;
+    border: none;
+    color: #ff6b6b;
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 2px 6px;
+  }
+  .list-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .btn-sm {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-shuffle { background: #7b1fa2; color: #fff; }
+  .btn-clear { background: #c62828; color: #fff; }
+
+  /* Speed indicator */
+  .speed-label {
+    text-align: center;
+    font-size: 0.8rem;
+    margin-top: 4px;
+    opacity: 0.8;
+  }
+
+  /* Attempt indicator */
+  .attempt-bar {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px;
+    background: rgba(0,0,0,0.3);
+  }
+  .attempt-dot {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #333;
+    border: 2px solid #555;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: bold;
+  }
+  .attempt-dot.active { background: #e94560; border-color: #ffd700; box-shadow: 0 0 12px #e94560; }
+  .attempt-dot.done { background: #00e676; border-color: #00e676; }
+
+  /* Screen shake */
+  .shake-screen {
+    animation: screenShake 0.5s ease;
+  }
+  @keyframes screenShake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .app {
+      grid-template-columns: 1fr;
+    }
+    .machine-area { min-height: 420px; }
+    header h1 { font-size: 1.4rem; }
+  }
+
+  /* Fullscreen tweaks */
+  :fullscreen .app, :-webkit-full-screen .app {
+    max-width: none;
+    height: 100vh;
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <h1>🎮 MÁY GẮP THÚ GỌI TÊN</h1>
+    <p>Claw Machine Challenge – Gọi tên học sinh một cách hồi hộp &amp; công bằng</p>
+  </header>
+
+  <!-- MACHINE -->
+  <div class="machine-area" id="machine">
+    <div class="machine-top">
+      CLAW MACHINE
+      <div class="led-row" id="leds">
+        <div class="led"></div><div class="led"></div><div class="led"></div>
+        <div class="led"></div><div class="led"></div><div class="led"></div>
+        <div class="led"></div><div class="led"></div>
+      </div>
+    </div>
+    <div class="attempt-bar" id="attemptBar">
+      <div class="attempt-dot" data-a="1">1</div>
+      <div class="attempt-dot" data-a="2">2</div>
+      <div class="attempt-dot" data-a="3">3</div>
+    </div>
+    <div class="glass" id="glass">
+      <div class="claw-rail"></div>
+      <div class="claw-assembly" id="claw">
+        <div class="claw-cable" id="cable"></div>
+        <div class="claw-body"></div>
+        <div class="claw-arms">
+          <div class="claw-arm left open" id="armL"></div>
+          <div class="claw-arm right open" id="armR"></div>
+        </div>
+      </div>
+      <div class="toys-layer" id="toysLayer"></div>
+      <div class="chute">🎁 KHAY</div>
+      <div class="overlay-msg" id="overlayMsg"></div>
+      <canvas id="confetti"></canvas>
+      <div class="winner-panel" id="winnerPanel">
+        <div class="winner-toy" id="winnerToy">🐻</div>
+        <div class="winner-name" id="winnerName"></div>
+        <div class="winner-sub">đã được gắp thành công!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div class="side-panel">
+    <!-- Controls -->
+    <div class="panel">
+      <h3>🕹️ Bảng điều khiển</h3>
+      <div class="controls">
+        <button class="btn btn-start" id="btnStart">▶ BẮT ĐẦU</button>
+        <button class="btn btn-grab" id="btnGrab" disabled>🦾 GẮP THÚ</button>
+        <button class="btn btn-next" id="btnNext" disabled>⏭ GẮP TIẾP</button>
+        <button class="btn btn-reset" id="btnReset">🔄 CHƠI LẠI</button>
+        <button class="btn btn-sound" id="btnSound">🔊 ÂM THANH: BẬT</button>
+        <button class="btn btn-speed" id="btnSpeed">⚡ TỐC ĐỘ: 1x</button>
+        <button class="btn btn-fs" id="btnFs">🖥️ TOÀN MÀN HÌNH</button>
+        <button class="btn btn-mode" id="btnMode">🔁 KHÔNG LẶP: BẬT</button>
+      </div>
+      <div class="stats">
+        <div class="stat-box">
+          <div class="num" id="statCalled">0</div>
+          <div class="label">Đã gọi</div>
+        </div>
+        <div class="stat-box">
+          <div class="num" id="statLeft">0</div>
+          <div class="label">Còn lại</div>
+        </div>
+        <div class="stat-box">
+          <div class="num" id="statTotal">0</div>
+          <div class="label">Tổng</div>
+        </div>
+      </div>
+      <div class="speed-label" id="speedLabel">Tốc độ hoạt ảnh: Bình thường</div>
+    </div>
+
+    <!-- Student list -->
+    <div class="panel list-panel">
+      <h3>📋 Danh sách học sinh</h3>
+      <div class="input-row">
+        <input type="text" id="nameInput" placeholder="Nhập tên học sinh rồi Enter..." maxlength="40">
+        <button class="btn-add" id="btnAdd">THÊM</button>
+      </div>
+      <div class="file-row">
+        <button class="btn-file" id="btnUpload">📂 TẢI FILE EXCEL/CSV</button>
+        <button class="btn-sample" id="btnSample">📥 TẢI FILE MẪU</button>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
+      </div>
+      <div class="student-list" id="studentList"></div>
+      <div class="list-actions">
+        <button class="btn-sm btn-shuffle" id="btnShuffle">🔀 TRỘN</button>
+        <button class="btn-sm btn-clear" id="btnClear">🗑️ XÓA HẾT</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   MÁY GẮP THÚ GỌI TÊN – Claw Machine Challenge
+   Single-file educational game for classroom name picking
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  // ---------- STATE ----------
+  const state = {
+    students: [],          // { name, called }
+    allowRepeat: false,
+    soundOn: true,
+    speed: 1,              // 0.7 | 1 | 1.4
+    speedIdx: 1,
+    isAnimating: false,
+    currentWinner: null,
+    attempt: 0,            // 0,1,2,3
+    clawX: 50,             // percent
+    clawDir: 1,
+    moveInterval: null,
+    toys: [],
+    audioCtx: null
+  };
+
+  const TOY_EMOJIS = ['🐻','🐰','🐱','🐶','🦆','🦕','🦊','🐼','🐨','🐸','🦁','🐯','🐷','🐮','🦄','🐙','🦋','🐞','🐢','🐧'];
+  const SPEED_VALUES = [0.7, 1, 1.4];
+  const SPEED_LABELS = ['Chậm', 'Bình thường', 'Nhanh'];
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const claw = $('claw');
+  const cable = $('cable');
+  const armL = $('armL');
+  const armR = $('armR');
+  const toysLayer = $('toysLayer');
+  const overlayMsg = $('overlayMsg');
+  const winnerPanel = $('winnerPanel');
+  const winnerToy = $('winnerToy');
+  const winnerName = $('winnerName');
+  const confettiCanvas = $('confetti');
+  const confettiCtx = confettiCanvas.getContext('2d');
+  const leds = document.querySelectorAll('#leds .led');
+  const attemptDots = document.querySelectorAll('.attempt-dot');
+
+  // ---------- INIT TOYS ----------
+  function spawnToys() {
+    toysLayer.innerHTML = '';
+    state.toys = [];
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+      const toy = document.createElement('div');
+      toy.className = 'toy';
+      toy.textContent = TOY_EMOJIS[i % TOY_EMOJIS.length];
+      const left = 5 + Math.random() * 80;
+      const bottom = 5 + Math.random() * 35;
+      toy.style.left = left + '%';
+      toy.style.bottom = bottom + '%';
+      toy.style.zIndex = Math.floor(bottom);
+      toysLayer.appendChild(toy);
+      state.toys.push({ el: toy, left, bottom });
+    }
+  }
+
+  // ---------- LED ANIMATION ----------
+  let ledTimer = null;
+  function startLeds(fast = false) {
+    stopLeds();
+    let i = 0;
+    ledTimer = setInterval(() => {
+      leds.forEach((l, idx) => {
+        l.classList.remove('on', 'red', 'yellow');
+        if (idx === i % leds.length) l.classList.add(fast ? 'red' : 'on');
+        if (idx === (i + 3) % leds.length) l.classList.add('yellow');
+      });
+      i++;
+    }, fast ? 80 : 180);
+  }
+  function stopLeds() {
+    clearInterval(ledTimer);
+    leds.forEach(l => l.classList.remove('on', 'red', 'yellow'));
+  }
+  function flashLedsWin() {
+    stopLeds();
+    let t = 0;
+    ledTimer = setInterval(() => {
+      leds.forEach(l => {
+        l.classList.toggle('on', t % 2 === 0);
+        l.classList.toggle('yellow', t % 2 === 1);
+      });
+      t++;
+      if (t > 20) stopLeds();
+    }, 100);
+  }
+
+  // ---------- AUDIO (Web Audio API) ----------
+  function ensureAudio() {
+    if (!state.audioCtx) {
+      state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+  }
+
+  function playTone(freq, dur, type = 'square', vol = 0.08) {
+    if (!state.soundOn) return;
+    ensureAudio();
+    const ctx = state.audioCtx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + dur);
+  }
+
+  function playMove() { playTone(180 + Math.random() * 40, 0.06, 'sawtooth', 0.04); }
+  function playDown() {
+    if (!state.soundOn) return;
+    ensureAudio();
+    const ctx = state.audioCtx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(400, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(120, ctx.currentTime + 0.5);
+    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.5);
+  }
+  function playGrab() { playTone(300, 0.15, 'square', 0.1); setTimeout(() => playTone(200, 0.2, 'square', 0.08), 100); }
+  function playDrop() {
+    playTone(150, 0.3, 'sawtooth', 0.12);
+    setTimeout(() => playTone(90, 0.4, 'triangle', 0.1), 80);
+  }
+  function playMiss() {
+    playTone(220, 0.15, 'square', 0.1);
+    setTimeout(() => playTone(180, 0.2, 'square', 0.08), 120);
+    setTimeout(() => playTone(140, 0.3, 'triangle', 0.07), 250);
+  }
+  function playAlmost() {
+    playTone(350, 0.1, 'square', 0.09);
+    setTimeout(() => playTone(280, 0.15, 'square', 0.08), 100);
+    setTimeout(() => playTone(200, 0.25, 'sawtooth', 0.1), 220);
+  }
+  function playWin() {
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((n, i) => setTimeout(() => playTone(n, 0.25, 'square', 0.12), i * 120));
+  }
+  function playStart() {
+    playTone(330, 0.1, 'square', 0.08);
+    setTimeout(() => playTone(440, 0.15, 'square', 0.1), 100);
+  }
+
+  function speakName(name) {
+    if (!state.soundOn || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance('Xin chúc mừng bạn ' + name);
+    u.lang = 'vi-VN';
+    u.rate = 0.95;
+    u.pitch = 1.05;
+    window.speechSynthesis.speak(u);
+  }
+
+  // ---------- CONFETTI ----------
+  let confettiParticles = [];
+  let confettiAnim = null;
+  function resizeConfetti() {
+    const glass = $('glass');
+    confettiCanvas.width = glass.clientWidth;
+    confettiCanvas.height = glass.clientHeight;
+  }
+  function startConfetti() {
+    resizeConfetti();
+    confettiParticles = [];
+    for (let i = 0; i < 80; i++) {
+      confettiParticles.push({
+        x: Math.random() * confettiCanvas.width,
+        y: -20 - Math.random() * 100,
+        w: 6 + Math.random() * 8,
+        h: 4 + Math.random() * 6,
+        color: ['#ffd700','#ff6b9d','#00d4ff','#00e676','#ff9800','#e040fb'][Math.floor(Math.random()*6)],
+        vy: 2 + Math.random() * 3,
+        vx: (Math.random() - 0.5) * 3,
+        rot: Math.random() * 360,
+        vr: (Math.random() - 0.5) * 10
+      });
+    }
+    if (confettiAnim) cancelAnimationFrame(confettiAnim);
+    function frame() {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      let alive = false;
+      confettiParticles.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.vy += 0.05;
+        if (p.y < confettiCanvas.height + 20) {
+          alive = true;
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rot * Math.PI / 180);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+          confettiCtx.restore();
+        }
+      });
+      if (alive) confettiAnim = requestAnimationFrame(frame);
+    }
+    frame();
+  }
+
+  // ---------- CLAW MOVEMENT ----------
+  function setClawX(pct) {
+    state.clawX = Math.max(8, Math.min(92, pct));
+    claw.style.left = state.clawX + '%';
+  }
+  function startClawMove(fast = false) {
+    stopClawMove();
+    const step = fast ? 1.4 : 0.9;
+    state.moveInterval = setInterval(() => {
+      state.clawX += state.clawDir * step * state.speed;
+      if (state.clawX >= 90) { state.clawX = 90; state.clawDir = -1; }
+      if (state.clawX <= 10) { state.clawX = 10; state.clawDir = 1; }
+      claw.style.left = state.clawX + '%';
+      if (Math.random() < 0.3) playMove();
+    }, 30 / state.speed);
+  }
+  function stopClawMove() {
+    clearInterval(state.moveInterval);
+    state.moveInterval = null;
+  }
+
+  function setArms(stateName) {
+    armL.className = 'claw-arm left ' + stateName;
+    armR.className = 'claw-arm right ' + stateName;
+  }
+
+  function setCable(h) {
+    cable.style.height = h + 'px';
+  }
+
+  // ---------- MESSAGES ----------
+  function showMsg(text, type) {
+    overlayMsg.textContent = text;
+    overlayMsg.className = 'overlay-msg ' + type + ' show';
+    setTimeout(() => overlayMsg.classList.remove('show'), 1800);
+  }
+
+  function updateAttemptDots(n) {
+    attemptDots.forEach(d => {
+      const a = +d.dataset.a;
+      d.classList.remove('active', 'done');
+      if (a < n) d.classList.add('done');
+      if (a === n) d.classList.add('active');
+    });
+  }
+
+  // ---------- CORE GAME FLOW ----------
+  function pickWinner() {
+    let pool = state.students;
+    if (!state.allowRepeat) {
+      pool = state.students.filter(s => !s.called);
+    }
+    if (pool.length === 0) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function sleep(ms) {
+    return new Promise(r => setTimeout(r, ms / state.speed));
+  }
+
+  async function runSequence() {
+    if (state.isAnimating) return;
+    const winner = pickWinner();
+    if (!winner) {
+      alert('Không còn học sinh nào để gọi! Hãy thêm tên hoặc bật chế độ gọi lại.');
+      return;
+    }
+    state.currentWinner = winner;
+    state.isAnimating = true;
+    state.attempt = 0;
+    setButtons(false);
+    winnerPanel.classList.remove('show');
+    playStart();
+    startLeds(false);
+
+    // ---- ATTEMPT 1: MISS ----
+    state.attempt = 1;
+    updateAttemptDots(1);
+    setArms('open');
+    setCable(40);
+    startClawMove(false);
+    await sleep(1800);
+    stopClawMove();
+    playDown();
+    // lower claw
+    for (let h = 40; h <= 160; h += 8) {
+      setCable(h);
+      await sleep(25);
+    }
+    // close on a toy
+    const toy1 = state.toys[Math.floor(Math.random() * state.toys.length)];
+    toy1.el.classList.add('shake');
+    setArms('closed');
+    playGrab();
+    await sleep(400);
+    // lift a bit then drop
+    for (let h = 160; h >= 100; h -= 6) {
+      setCable(h);
+      await sleep(20);
+    }
+    setArms('open');
+    playDrop();
+    playMiss();
+    toy1.el.classList.remove('shake');
+    showMsg('ỐI! SUÝT NỮA THÔI!', 'miss');
+    $('machine').classList.add('shake-screen');
+    setTimeout(() => $('machine').classList.remove('shake-screen'), 500);
+    await sleep(1200);
+    setCable(40);
+    setArms('open');
+
+    // ---- ATTEMPT 2: ALMOST ----
+    state.attempt = 2;
+    updateAttemptDots(2);
+    startLeds(true);
+    startClawMove(true);
+    await sleep(1400);
+    stopClawMove();
+    playDown();
+    for (let h = 40; h <= 170; h += 7) {
+      setCable(h);
+      await sleep(22);
+    }
+    const toy2 = state.toys[Math.floor(Math.random() * state.toys.length)];
+    toy2.el.classList.add('shake');
+    setArms('closed');
+    playGrab();
+    await sleep(350);
+    // lift higher
+    for (let h = 170; h >= 55; h -= 5) {
+      setCable(h);
+      await sleep(18);
+    }
+    // slow-mo shake near top
+    await sleep(200);
+    toy2.el.style.transition = 'transform 0.1s';
+    for (let i = 0; i < 6; i++) {
+      toy2.el.style.transform = `rotate(${(i%2?1:-1)*15}deg) translateY(-${8-i}px)`;
+      await sleep(80);
+    }
+    toy2.el.style.transform = '';
+    toy2.el.style.transition = '';
+    setArms('open');
+    playDrop();
+    playAlmost();
+    toy2.el.classList.remove('shake');
+    showMsg('TRỜI ƠI! LẠI TUỘT RỒI!', 'almost');
+    await sleep(1300);
+    setCable(40);
+    setArms('open');
+
+    // ---- ATTEMPT 3: SUCCESS ----
+    state.attempt = 3;
+    updateAttemptDots(3);
+    startLeds(true);
+    // slower dramatic move
+    startClawMove(false);
+    // temporarily slow the interval
+    stopClawMove();
+    state.moveInterval = setInterval(() => {
+      state.clawX += state.clawDir * 0.55 * state.speed;
+      if (state.clawX >= 88) { state.clawX = 88; state.clawDir = -1; }
+      if (state.clawX <= 12) { state.clawX = 12; state.clawDir = 1; }
+      claw.style.left = state.clawX + '%';
+    }, 40 / state.speed);
+    await sleep(2200);
+    stopClawMove();
+    // zoom-ish: pause
+    await sleep(400);
+    playDown();
+    for (let h = 40; h <= 175; h += 4) {
+      setCable(h);
+      await sleep(28);
+    }
+    await sleep(600); // dramatic pause
+    const toy3 = state.toys[Math.floor(Math.random() * state.toys.length)];
+    toy3.el.classList.add('shake');
+    setArms('closed');
+    playGrab();
+    await sleep(500);
+    // slow lift with wobble
+    for (let h = 175; h >= 30; h -= 3) {
+      setCable(h);
+      toy3.el.style.transform = `rotate(${Math.sin(h/10)*8}deg)`;
+      await sleep(30);
+    }
+    toy3.el.style.transform = '';
+    toy3.el.classList.remove('shake');
+    // drop into chute
+    setArms('open');
+    playDrop();
+    await sleep(300);
+    playWin();
+    flashLedsWin();
+    showMsg('🎉 THÀNH CÔNG!', 'win');
+    await sleep(900);
+
+    // Reveal winner
+    finishWin(winner, toy3.el.textContent);
+  }
+
+  function finishWin(student, emoji) {
+    student.called = true;
+    winnerToy.textContent = emoji || '🐻';
+    winnerName.textContent = 'CHÚC MỪNG BẠN ' + student.name.toUpperCase() + '!';
+    winnerPanel.classList.add('show');
+    startConfetti();
+    speakName(student.name);
+    updateStats();
+    renderList();
+    state.isAnimating = false;
+    setButtons(true);
+    updateAttemptDots(0);
+    setCable(40);
+    setArms('open');
+    stopLeds();
+  }
+
+  function setButtons(afterWin) {
+    $('btnStart').disabled = state.isAnimating || state.students.length === 0;
+    $('btnGrab').disabled = true; // grab is automatic in sequence
+    $('btnNext').disabled = state.isAnimating || !afterWin;
+    $('btnReset').disabled = state.isAnimating;
+  }
+
+  // ---------- STUDENT LIST ----------
+  function renderList() {
+    const list = $('studentList');
+    list.innerHTML = '';
+    state.students.forEach((s, idx) => {
+      const item = document.createElement('div');
+      item.className = 'student-item' + (s.called ? ' called' : '');
+      item.innerHTML = `<span>${idx + 1}. ${s.name}</span>
+        <button class="del" data-idx="${idx}" title="Xóa">✕</button>`;
+      list.appendChild(item);
+    });
+    list.querySelectorAll('.del').forEach(btn => {
+      btn.onclick = () => {
+        if (state.isAnimating) return;
+        state.students.splice(+btn.dataset.idx, 1);
+        renderList();
+        updateStats();
+        setButtons(false);
+      };
+    });
+    updateStats();
+  }
+
+  function updateStats() {
+    const total = state.students.length;
+    const called = state.students.filter(s => s.called).length;
+    const left = state.allowRepeat ? total : total - called;
+    $('statTotal').textContent = total;
+    $('statCalled').textContent = called;
+    $('statLeft').textContent = left;
+    $('btnStart').disabled = state.isAnimating || total === 0;
+  }
+
+  function addStudent(name) {
+    name = name.trim();
+    if (!name) return;
+    // avoid exact duplicate while adding
+    if (state.students.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+      alert('Tên này đã có trong danh sách!');
+      return;
+    }
+    state.students.push({ name, called: false });
+    renderList();
+    setButtons(false);
+  }
+
+  // ---------- EXCEL / CSV ----------
+  function handleFile(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        if (!rows.length) throw new Error('File trống');
+
+        // find header
+        let startRow = 0;
+        let colIdx = 0;
+        const header = (rows[0] || []).map(c => String(c).toLowerCase().trim());
+        const nameKeys = ['họ và tên', 'ho va ten', 'họ tên', 'hoten', 'tên', 'ten', 'name', 'fullname', 'họ tên học sinh'];
+        const found = header.findIndex(h => nameKeys.some(k => h.includes(k)));
+        if (found >= 0) {
+          colIdx = found;
+          startRow = 1;
+        }
+
+        const names = [];
+        const seen = new Set();
+        for (let i = startRow; i < rows.length; i++) {
+          let n = String(rows[i][colIdx] || '').trim();
+          if (!n) continue;
+          const key = n.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          names.push(n);
+        }
+        if (!names.length) throw new Error('Không tìm thấy tên học sinh');
+
+        // preview
+        const preview = names.slice(0, 15).join('\n') + (names.length > 15 ? `\n... và ${names.length - 15} tên khác` : '');
+        if (confirm(`Tìm thấy ${names.length} học sinh:\n\n${preview}\n\nThêm vào danh sách?`)) {
+          names.forEach(n => {
+            if (!state.students.some(s => s.name.toLowerCase() === n.toLowerCase())) {
+              state.students.push({ name: n, called: false });
+            }
+          });
+          renderList();
+          setButtons(false);
+        }
+      } catch (err) {
+        alert('File không hợp lệ hoặc không đọc được.\n' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function downloadSample() {
+    const wb = XLSX.utils.book_new();
+    const data = [
+      ['Họ và tên'],
+      ['Nguyễn Văn An'],
+      ['Trần Thị Bình'],
+      ['Lê Hoàng Cường'],
+      ['Phạm Minh Đức'],
+      ['Hoàng Thị Em'],
+      ['Vũ Quang Huy']
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb, ws, 'HocSinh');
+    XLSX.writeFile(wb, 'DanhSachHocSinh_Mau.xlsx');
+  }
+
+  // ---------- EVENT LISTENERS ----------
+  $('btnStart').onclick = () => {
+    if (state.isAnimating) return;
+    if (state.students.length === 0) {
+      alert('Vui lòng thêm học sinh trước khi bắt đầu!');
+      return;
+    }
+    // hide previous winner
+    winnerPanel.classList.remove('show');
+    runSequence();
+  };
+
+  $('btnNext').onclick = () => {
+    if (state.isAnimating) return;
+    winnerPanel.classList.remove('show');
+    runSequence();
+  };
+
+  $('btnReset').onclick = () => {
+    if (state.isAnimating) return;
+    if (!confirm('Đặt lại toàn bộ trạng thái đã gọi? Danh sách tên vẫn giữ nguyên.')) return;
+    state.students.forEach(s => s.called = false);
+    winnerPanel.classList.remove('show');
+    updateAttemptDots(0);
+    renderList();
+    setButtons(false);
+    stopLeds();
+    setCable(40);
+    setArms('open');
+  };
+
+  $('btnSound').onclick = () => {
+    state.soundOn = !state.soundOn;
+    $('btnSound').textContent = state.soundOn ? '🔊 ÂM THANH: BẬT' : '🔇 ÂM THANH: TẮT';
+    if (state.soundOn) ensureAudio();
+  };
+
+  $('btnSpeed').onclick = () => {
+    state.speedIdx = (state.speedIdx + 1) % 3;
+    state.speed = SPEED_VALUES[state.speedIdx];
+    $('btnSpeed').textContent = '⚡ TỐC ĐỘ: ' + SPEED_LABELS[state.speedIdx];
+    $('speedLabel').textContent = 'Tốc độ hoạt ảnh: ' + SPEED_LABELS[state.speedIdx];
+  };
+
+  $('btnFs').onclick = () => {
+    const el = document.documentElement;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen?.() || el.webkitRequestFullscreen?.();
+    } else {
+      document.exitFullscreen?.() || document.webkitExitFullscreen?.();
+    }
+  };
+
+  $('btnMode').onclick = () => {
+    state.allowRepeat = !state.allowRepeat;
+    $('btnMode').textContent = state.allowRepeat ? '🔁 GỌI LẠI: BẬT' : '🔁 KHÔNG LẶP: BẬT';
+    updateStats();
+  };
+
+  $('btnAdd').onclick = () => {
+    addStudent($('nameInput').value);
+    $('nameInput').value = '';
+    $('nameInput').focus();
+  };
+  $('nameInput').onkeydown = e => {
+    if (e.key === 'Enter') {
+      addStudent($('nameInput').value);
+      $('nameInput').value = '';
+    }
+  };
+
+  $('btnUpload').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => {
+    const f = e.target.files[0];
+    if (f) handleFile(f);
+    e.target.value = '';
+  };
+  $('btnSample').onclick = downloadSample;
+
+  $('btnShuffle').onclick = () => {
+    if (state.isAnimating) return;
+    for (let i = state.students.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [state.students[i], state.students[j]] = [state.students[j], state.students[i]];
+    }
+    renderList();
+  };
+
+  $('btnClear').onclick = () => {
+    if (state.isAnimating) return;
+    if (!confirm('Xóa toàn bộ danh sách học sinh?')) return;
+    state.students = [];
+    renderList();
+    setButtons(false);
+    winnerPanel.classList.remove('show');
+  };
+
+  // ---------- BOOT ----------
+  spawnToys();
+  setClawX(50);
+  setArms('open');
+  setCable(40);
+  updateStats();
+  setButtons(false);
+  window.addEventListener('resize', resizeConfetti);
+
+  // Demo names for first run (optional, teacher can clear)
+  // Uncomment if you want sample data:
+  // ['Nguyễn Văn An','Trần Thị Bình','Lê Hoàng Cường'].forEach(n => addStudent(n));
+
+  console.log('%c🎮 Máy Gắp Thú Gọi Tên sẵn sàng!', 'color:#00e676;font-size:14px;font-weight:bold');
+})();
+</script>
+</body>
+</html>
